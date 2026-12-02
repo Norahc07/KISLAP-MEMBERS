@@ -20,14 +20,16 @@ import {
   labelOf,
   toCsv,
 } from '../lib/youthProfiling'
-import { isOnline, listLocalYouth, listPendingYouth, removeLocalYouth, subscribeOnline, syncPendingYouth } from '../lib/youthOffline'
+import { discardLocalDrafts, isOnline, listLocalYouth, listPendingYouth, removeLocalYouth, subscribeOnline, syncPendingYouth } from '../lib/youthOffline'
 
 function mergeProfiles(remote, local) {
   const byClient = new Map()
   remote.forEach((row) => {
+    if (row.status === 'draft') return
     byClient.set(row.client_id, { ...row, sync_status: 'synced', source: 'remote' })
   })
   local.forEach((row) => {
+    if (row.status === 'draft') return
     const existing = byClient.get(row.client_id)
     if (!existing || row.sync_status === 'pending' || row.sync_status === 'error') {
       byClient.set(row.client_id, { ...row, source: 'local' })
@@ -65,6 +67,7 @@ export default function YouthProfiles() {
   async function reload() {
     setLoading(true)
     try {
+      await discardLocalDrafts()
       const local = await listLocalYouth()
       let remote = []
       if (online) {

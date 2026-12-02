@@ -75,7 +75,12 @@ export async function listLocalYouth() {
 
 export async function listPendingYouth() {
   const rows = await listLocalYouth()
-  return rows.filter((row) => row.sync_status === 'pending' || row.sync_status === 'error')
+  return rows.filter((row) => row.status !== 'draft' && (row.sync_status === 'pending' || row.sync_status === 'error'))
+}
+
+export async function discardLocalDrafts() {
+  const rows = await listLocalYouth()
+  await Promise.all(rows.filter((row) => row.status === 'draft').map((row) => removeLocalYouth(row.client_id)))
 }
 
 export async function markLocalSynced(clientId, remoteRow = null) {
@@ -105,6 +110,7 @@ export function isOnline() {
 }
 
 export async function syncPendingYouth({ collectedBy = null, onProgress } = {}) {
+  await discardLocalDrafts()
   if (!isOnline()) return { synced: 0, failed: 0, remaining: (await listPendingYouth()).length }
   const pending = await listPendingYouth()
   let synced = 0

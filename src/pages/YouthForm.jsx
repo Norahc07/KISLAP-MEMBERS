@@ -1,4 +1,4 @@
-import { useEffect, useMemo, useState } from 'react'
+import { useEffect, useMemo, useRef, useState } from 'react'
 import { Link, useNavigate, useParams } from 'react-router-dom'
 import { ArrowLeft, ArrowRight, Check, CloudOff, Wifi } from 'lucide-react'
 import AddressLocationFields from '../components/AddressLocationFields'
@@ -46,7 +46,7 @@ import {
   validateStep,
 } from '../lib/youthProfiling'
 import { fetchYouthByClientId, fetchYouthProfile, upsertYouthProfile } from '../lib/youthApi'
-import { getLocalYouth, isOnline, saveLocalYouth, subscribeOnline } from '../lib/youthOffline'
+import { getLocalYouth, isOnline, removeLocalYouth, saveLocalYouth, subscribeOnline } from '../lib/youthOffline'
 
 function optionPairs(options) {
   return (options || []).map((option) => (Array.isArray(option) ? option : [option, option]))
@@ -165,6 +165,8 @@ export default function YouthForm() {
   const [loading, setLoading] = useState(Boolean(id))
   const [online, setOnline] = useState(isOnline())
   const [blocked, setBlocked] = useState('')
+  const submittedRef = useRef(false)
+  const clientIdRef = useRef(form.client_id)
 
   const steps = YOUTH_STEPS
   const step = steps[Math.min(stepIndex, steps.length - 1)]
@@ -179,6 +181,18 @@ export default function YouthForm() {
   }
 
   useEffect(() => subscribeOnline(setOnline), [])
+
+  useEffect(() => {
+    clientIdRef.current = form.client_id
+  }, [form.client_id])
+
+  useEffect(() => {
+    if (id) return undefined
+    return () => {
+      if (submittedRef.current || !clientIdRef.current) return
+      removeLocalYouth(clientIdRef.current).catch(() => {})
+    }
+  }, [id])
 
   useEffect(() => {
     let ignore = false
@@ -249,11 +263,6 @@ export default function YouthForm() {
     setMissing(problems)
     if (problems.length) return
     if (blocked && step.id === 'consent') return
-    try {
-      await saveLocalYouth({ ...form, status: 'draft' }, { syncStatus: 'pending' })
-    } catch {
-      /* local draft best-effort */
-    }
     setStepIndex((value) => Math.min(value + 1, steps.length - 1))
   }
 
@@ -270,6 +279,7 @@ export default function YouthForm() {
     setSaving(true)
     try {
       await persist('submitted')
+      submittedRef.current = true
       toast.success(online ? 'Youth profile saved.' : 'Saved offline. It will sync when you are online.')
       navigate('/youth')
     } catch (error) {

@@ -33,8 +33,11 @@ export default function YouthWilling() {
         }
         const local = await listLocalYouth()
         const byClient = new Map()
-        remote.forEach((row) => byClient.set(row.client_id, row))
+        remote.forEach((row) => {
+          if (row.status !== 'draft') byClient.set(row.client_id, row)
+        })
         local.forEach((row) => {
+          if (row.status === 'draft') return
           if (!byClient.has(row.client_id) || row.sync_status === 'pending') byClient.set(row.client_id, row)
         })
         if (!ignore) setRows([...byClient.values()])
