@@ -25,6 +25,8 @@ create table if not exists public.youth_profiles (
   last_name text not null default '',
   suffix text not null default '',
   nickname text not null default '',
+  father_name text not null default '',
+  mother_name text not null default '',
   date_of_birth date,
   sex text,
   civil_status text,
@@ -125,7 +127,9 @@ alter table public.youth_profiles
   add column if not exists permanent_street text not null default '',
   add column if not exists permanent_province text not null default '',
   add column if not exists permanent_city text not null default '',
-  add column if not exists permanent_barangay text not null default '';
+  add column if not exists permanent_barangay text not null default '',
+  add column if not exists father_name text not null default '',
+  add column if not exists mother_name text not null default '';
 
 do $$
 begin
@@ -239,7 +243,7 @@ begin
     client_id,
     age_eligible, resides_mauban, consent_agreed, age_band,
     guardian_name, guardian_permission, youth_assent,
-    first_name, middle_name, last_name, suffix, nickname, date_of_birth,
+    first_name, middle_name, last_name, suffix, nickname, father_name, mother_name, date_of_birth,
     sex, civil_status, pwd, pwd_details, barangay, registered_voter, voter_barangay, voter_barangay_other,
     is_household_head, household_relationship, household_relationship_other,
     address, current_address, permanent_address,
@@ -272,6 +276,8 @@ begin
     coalesce(payload->>'last_name', ''),
     coalesce(payload->>'suffix', ''),
     coalesce(payload->>'nickname', ''),
+    coalesce(payload->>'father_name', ''),
+    coalesce(payload->>'mother_name', ''),
     nullif(payload->>'date_of_birth', '')::date,
     nullif(payload->>'sex', ''),
     nullif(payload->>'civil_status', ''),
@@ -350,6 +356,8 @@ begin
     last_name = excluded.last_name,
     suffix = excluded.suffix,
     nickname = excluded.nickname,
+    father_name = excluded.father_name,
+    mother_name = excluded.mother_name,
     date_of_birth = excluded.date_of_birth,
     sex = excluded.sex,
     civil_status = excluded.civil_status,

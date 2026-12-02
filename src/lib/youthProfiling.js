@@ -397,6 +397,8 @@ export function emptyYouthProfile() {
     last_name: '',
     suffix: '',
     nickname: '',
+    father_name: '',
+    mother_name: '',
     date_of_birth: '',
     sex: '',
     civil_status: '',
@@ -503,6 +505,9 @@ export function fromRow(row) {
     age_eligible: row.age_eligible ?? null,
     resides_mauban: row.resides_mauban ?? null,
     consent_agreed: row.consent_agreed ?? null,
+    guardian_name: row.guardian_name || '',
+    father_name: row.father_name || '',
+    mother_name: row.mother_name || '',
     guardian_permission: row.guardian_permission ?? null,
     youth_assent: row.youth_assent ?? null,
     current_street: row.current_street || '',
@@ -567,6 +572,8 @@ export function toPayload(form, { collectedBy = null } = {}) {
     last_name: form.last_name.trim(),
     suffix: form.suffix.trim(),
     nickname: form.nickname.trim(),
+    father_name: (form.father_name || '').trim(),
+    mother_name: (form.mother_name || '').trim(),
     date_of_birth: form.date_of_birth || null,
     sex: form.sex || null,
     civil_status: form.civil_status || null,
@@ -684,6 +691,8 @@ export function validateStep(stepId, form) {
   if (stepId === 'personal') {
     requireValue(form.first_name?.trim(), 'First name', missing)
     requireValue(form.last_name?.trim(), 'Last name', missing)
+    if (!form.father_name?.trim() && !form.mother_name?.trim()) missing.push("Father's or mother's name")
+    requireValue(form.guardian_name?.trim(), 'Who is the guardian', missing)
     requireValue(form.date_of_birth, 'Date of birth', missing)
     requireValue(form.sex, 'Sex', missing)
     requireValue(form.civil_status, 'Civil status', missing)

@@ -466,6 +466,26 @@ export default function YouthForm() {
                 <span>Nickname / preferred name</span>
                 <input className="input" value={form.nickname} onChange={setField('nickname')} placeholder="Juan" />
               </label>
+              <section className="form-block">
+                <h2>Parents and guardian</h2>
+                <p className="muted">
+                  Enter the father and the mother. A single-parent family can leave the other parent blank. Name who the guardian is. That may be the mother, the father, or another adult.
+                </p>
+                <div className="field-row">
+                  <label className="field">
+                    <span>Father's name</span>
+                    <input className="input" value={form.father_name} onChange={setField('father_name')} placeholder="Pedro Dela Cruz" />
+                  </label>
+                  <label className="field">
+                    <span>Mother's name</span>
+                    <input className="input" value={form.mother_name} onChange={setField('mother_name')} placeholder="Maria Dela Cruz" />
+                  </label>
+                </div>
+                <label className="field">
+                  <span>Who is the guardian</span>
+                  <input className="input" value={form.guardian_name} onChange={setField('guardian_name')} placeholder="Ana Reyes" required />
+                </label>
+              </section>
               <label className="field">
                 <span>Date of birth</span>
                 <DateField value={form.date_of_birth} onChange={(value) => setValue('date_of_birth', value)} />
@@ -1021,6 +1041,18 @@ export default function YouthForm() {
             <div className="youth-review">
               <h2>{displayName}</h2>
               <dl className="youth-review-grid">
+                <div>
+                  <dt>Father</dt>
+                  <dd>{form.father_name || '-'}</dd>
+                </div>
+                <div>
+                  <dt>Mother</dt>
+                  <dd>{form.mother_name || '-'}</dd>
+                </div>
+                <div>
+                  <dt>Guardian</dt>
+                  <dd>{form.guardian_name || '-'}</dd>
+                </div>
                 <div>
                   <dt>Barangay</dt>
                   <dd>{form.barangay || '-'}</dd>
