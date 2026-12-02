@@ -445,17 +445,17 @@ export default function YouthForm() {
               <div className="field-row">
                 <label className="field">
                   <span>First name</span>
-                  <input className="input" value={form.first_name} onChange={setField('first_name')} required />
+                  <input className="input" value={form.first_name} onChange={setField('first_name')} required placeholder="Juan" />
                 </label>
                 <label className="field">
                   <span>Middle name</span>
-                  <input className="input" value={form.middle_name} onChange={setField('middle_name')} />
+                  <input className="input" value={form.middle_name} onChange={setField('middle_name')} placeholder="Santos" />
                 </label>
               </div>
               <div className="field-row">
                 <label className="field">
                   <span>Last name</span>
-                  <input className="input" value={form.last_name} onChange={setField('last_name')} required />
+                  <input className="input" value={form.last_name} onChange={setField('last_name')} required placeholder="Dela Cruz" />
                 </label>
                 <label className="field">
                   <span>Suffix</span>
@@ -464,7 +464,7 @@ export default function YouthForm() {
               </div>
               <label className="field">
                 <span>Nickname / preferred name</span>
-                <input className="input" value={form.nickname} onChange={setField('nickname')} />
+                <input className="input" value={form.nickname} onChange={setField('nickname')} placeholder="Juan" />
               </label>
               <label className="field">
                 <span>Date of birth</span>
@@ -554,7 +554,7 @@ export default function YouthForm() {
                   <label className="field">
                     <span>If yes, in which barangay are you registered?</span>
                     <select className="input" value={form.voter_barangay} onChange={setField('voter_barangay')}>
-                      <option value="">Select</option>
+                      <option value="">Select barangay</option>
                       {VOTER_BARANGAY_OPTIONS.map((name) => (
                         <option key={name} value={name}>
                           {name}
@@ -565,7 +565,7 @@ export default function YouthForm() {
                   {form.voter_barangay === 'Registered in another municipality/city' && (
                     <label className="field">
                       <span>Other municipality/city</span>
-                      <input className="input" value={form.voter_barangay_other} onChange={setField('voter_barangay_other')} />
+                      <input className="input" value={form.voter_barangay_other} onChange={setField('voter_barangay_other')} placeholder="Lucban, Quezon" />
                     </label>
                   )}
                 </>
@@ -662,11 +662,11 @@ export default function YouthForm() {
               <div className="field-row">
                 <label className="field">
                   <span>Contact number (optional)</span>
-                  <input className="input" value={form.contact_number} onChange={setField('contact_number')} />
+                  <input className="input" value={form.contact_number} onChange={setField('contact_number')} inputMode="tel" placeholder="09XX XXX XXXX" />
                 </label>
                 <label className="field">
                   <span>Email (optional)</span>
-                  <input className="input" type="email" value={form.email} onChange={setField('email')} />
+                  <input className="input" type="email" value={form.email} onChange={setField('email')} placeholder="name@email.com" />
                 </label>
               </div>
             </>
