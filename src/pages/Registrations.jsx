@@ -519,6 +519,19 @@ function RegistrationReview({ person, onBack, onPrint, onDownload, onSaved, onFo
   }
 
   async function saveResponses() {
+    const under14 = Number(form.age) > 0 && Number(form.age) < 14
+    if (!form.fatherName.trim() || !form.motherName.trim()) {
+      setError("Enter the father's name and the mother's name. Deceased parents still need their details.")
+      return
+    }
+    if (!form.guardianName.trim()) {
+      setError('Guardian full name is required in personal information.')
+      return
+    }
+    if (under14 && !form.guardianConsent) {
+      setError('Youth volunteers under 14 need the guardian consent checkbox.')
+      return
+    }
     setSaving(true)
     setError('')
     const { error: saveError } = await supabase.rpc('submit_registration', { payload: toPayload(form) })
@@ -702,11 +715,25 @@ function ResponseEditor({ form, setForm, saving, error, onSave, onCancel }) {
         <Text label="Email address" wide value={form.email} onChange={(value) => patch('email', value)} />
         <Text label="Facebook name" wide value={form.facebookName} onChange={(value) => patch('facebookName', value)} />
         <Select label="Registered voter" value={form.registeredVoter} onChange={(value) => patch('registeredVoter', value)} options={YES_NO} />
+        <Text label="Guardian full name" wide value={form.guardianName} onChange={(value) => patch('guardianName', value)} />
       </div>
       <h3>Parents and additional information</h3>
+      <p className="muted">Enter both parents even when one or both are deceased, and name who the guardian is in personal information.</p>
       <div className="response-grid">
-        <Text label="Father's name" value={form.fatherName} onChange={(value) => patch('fatherName', value)} />
-        <Text label="Mother's name" value={form.motherName} onChange={(value) => patch('motherName', value)} />
+        <ParentField
+          label="Father's name"
+          value={form.fatherName}
+          onChange={(value) => patch('fatherName', value)}
+          deceased={form.fatherDeceased}
+          onDeceased={(value) => patch('fatherDeceased', value)}
+        />
+        <ParentField
+          label="Mother's name"
+          value={form.motherName}
+          onChange={(value) => patch('motherName', value)}
+          deceased={form.motherDeceased}
+          onDeceased={(value) => patch('motherDeceased', value)}
+        />
         <Select label="Person with disability" value={form.pwd} onChange={(value) => patch('pwd', value)} options={DISCLOSURE} />
         <Select label="Religion" value={form.religion} onChange={(value) => patch('religion', value)} options={RELIGIONS} />
         {form.religion === 'Other' && <Text label="Other religion" value={form.religionOther} onChange={(value) => patch('religionOther', value)} />}
@@ -727,7 +754,14 @@ function ResponseEditor({ form, setForm, saving, error, onSave, onCancel }) {
       </div>
       <h3>Emergency guardian</h3>
       <div className="response-grid">
-        <Text label="Guardian Full Name" value={form.guardianName} onChange={(value) => patch('guardianName', value)} />
+        {Number(form.age) > 0 && Number(form.age) < 14 ? (
+          <label className="check wide">
+            <input type="checkbox" checked={Boolean(form.guardianConsent)} onChange={(event) => patch('guardianConsent', event.target.checked)} />
+            <span>The guardian named in personal information has given consent.</span>
+          </label>
+        ) : (
+          <Text label="Guardian full name" value={form.guardianName} onChange={(value) => patch('guardianName', value)} />
+        )}
         <Text label="Contact number" value={form.guardianContact} onChange={(value) => patch('guardianContact', value)} />
         <Text label="Relationship" value={form.guardianRelationship} onChange={(value) => patch('guardianRelationship', value)} />
         <Text label="Alternative contact" value={form.altContactName} onChange={(value) => patch('altContactName', value)} />
@@ -768,6 +802,26 @@ function ResponseEditor({ form, setForm, saving, error, onSave, onCancel }) {
         </button>
       </div>
     </section>
+  )
+}
+
+function Toggle({ label, checked, onChange }) {
+  return (
+    <label className={`switch ${checked ? 'on' : ''}`}>
+      <input type="checkbox" checked={checked} onChange={(event) => onChange(event.target.checked)} />
+      <span className="switch-track" aria-hidden="true" />
+      <span>{label}</span>
+    </label>
+  )
+}
+
+function ParentField({ label, value, onChange, deceased, onDeceased }) {
+  return (
+    <div className="field">
+      <span>{label}</span>
+      <input className="input" value={value || ''} onChange={(event) => onChange(event.target.value)} />
+      <Toggle label="Deceased" checked={Boolean(deceased)} onChange={onDeceased} />
+    </div>
   )
 }
 

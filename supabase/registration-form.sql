@@ -65,6 +65,9 @@ create table if not exists public.registrations (
 alter table public.registrations
   add column if not exists father_name text not null default '',
   add column if not exists mother_name text not null default '',
+  add column if not exists father_deceased boolean not null default false,
+  add column if not exists mother_deceased boolean not null default false,
+  add column if not exists guardian_consent boolean not null default false,
   add column if not exists elementary_school text not null default '',
   add column if not exists high_school text not null default '',
   add column if not exists college_school text not null default '',
@@ -187,6 +190,10 @@ begin
     raise exception 'Applicants under 18 need a parent or guardian signature and date.';
   end if;
 
+  if (payload->>'age')::int < 14 and coalesce(payload->>'guardian_consent', '') <> 'true' then
+    raise exception 'Youth volunteers under 14 need the guardian''s consent.';
+  end if;
+
   select coalesce(array_agg(item), '{}')
   into v_interests
   from jsonb_array_elements_text(coalesce(payload->'interests', '[]'::jsonb)) as item
@@ -202,10 +209,10 @@ begin
   end if;
 
   insert into public.registrations (
-    member_no, surname, first_name, middle_name, suffix, father_name, mother_name, sex, age, date_of_birth, civil_status,
+    member_no, surname, first_name, middle_name, suffix, father_name, father_deceased, mother_name, mother_deceased, sex, age, date_of_birth, civil_status,
     address, barangay, city, province, contact_number, email, facebook_name, pwd, registered_voter,
     religion, skills, education_level, school_name, elementary_school, high_school, college_school, strand, grade_level, course, school_work_status,
-    guardian_name, guardian_contact, guardian_relationship, alt_contact_name, alt_contact_number,
+    guardian_name, guardian_consent, guardian_contact, guardian_relationship, alt_contact_name, alt_contact_number,
     interests, preferred_committee, other_interests, availability, photo_status,
     applicant_printed_name, applicant_signature, date_signed, guardian_signature, guardian_signed_date,
     privacy_consent, announcements_consent, photo_public_consent, privacy_signature, privacy_date,
@@ -219,7 +226,9 @@ begin
     coalesce(btrim(payload->>'middle_name'), ''),
     coalesce(btrim(payload->>'suffix'), ''),
     btrim(payload->>'father_name'),
+    coalesce(payload->>'father_deceased', '') = 'true',
     btrim(payload->>'mother_name'),
+    coalesce(payload->>'mother_deceased', '') = 'true',
     payload->>'sex',
     (payload->>'age')::int,
     (payload->>'date_of_birth')::date,
@@ -245,6 +254,7 @@ begin
     coalesce(btrim(payload->>'course'), ''),
     payload->>'school_work_status',
     btrim(payload->>'guardian_name'),
+    coalesce(payload->>'guardian_consent', '') = 'true',
     btrim(payload->>'guardian_contact'),
     btrim(payload->>'guardian_relationship'),
     coalesce(btrim(payload->>'alt_contact_name'), ''),
@@ -279,7 +289,9 @@ begin
     middle_name = excluded.middle_name,
     suffix = excluded.suffix,
     father_name = excluded.father_name,
+    father_deceased = excluded.father_deceased,
     mother_name = excluded.mother_name,
+    mother_deceased = excluded.mother_deceased,
     sex = excluded.sex,
     age = excluded.age,
     date_of_birth = excluded.date_of_birth,
@@ -305,6 +317,7 @@ begin
     course = excluded.course,
     school_work_status = excluded.school_work_status,
     guardian_name = excluded.guardian_name,
+    guardian_consent = excluded.guardian_consent,
     guardian_contact = excluded.guardian_contact,
     guardian_relationship = excluded.guardian_relationship,
     alt_contact_name = excluded.alt_contact_name,

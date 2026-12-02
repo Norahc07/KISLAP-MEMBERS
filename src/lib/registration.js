@@ -155,7 +155,9 @@ export function emptyRegistration() {
     middleName: '',
     suffix: '',
     fatherName: '',
+    fatherDeceased: false,
     motherName: '',
+    motherDeceased: false,
     sex: '',
     age: '',
     dateOfBirth: '',
@@ -183,6 +185,7 @@ export function emptyRegistration() {
     course: '',
     schoolWorkStatus: '',
     guardianName: '',
+    guardianConsent: false,
     guardianContact: '',
     guardianRelationship: '',
     altContactName: '',
@@ -261,6 +264,11 @@ export function hasSignature(value) {
   return !text.startsWith('data:')
 }
 
+export function isUnder14(form) {
+  const age = Number(form.age)
+  return age > 0 && age < 14
+}
+
 export function validateStep(stepId, form, lookup) {
   const missing = []
   const need = (ok, label) => {
@@ -278,6 +286,7 @@ export function validateStep(stepId, form, lookup) {
     need(form.firstName.trim(), 'First name')
     need(form.fatherName.trim(), "Father's name")
     need(form.motherName.trim(), "Mother's name")
+    need(form.guardianName.trim(), 'Guardian full name')
     need(form.sex, 'Sex')
     need(isValidDate(form.dateOfBirth) && form.dateOfBirth <= todayIso(), 'Date of birth')
     need(Number(form.age) >= 1 && Number(form.age) <= 120, 'Age')
@@ -310,7 +319,7 @@ export function validateStep(stepId, form, lookup) {
   }
 
   if (stepId === 'emergency') {
-    need(form.guardianName.trim(), 'Guardian Full Name')
+    if (isUnder14(form)) need(form.guardianConsent, 'Guardian consent')
     need(form.guardianContact.trim(), 'Emergency contact number')
     need(form.guardianRelationship.trim(), 'Relationship to the applicant')
   }
@@ -347,7 +356,9 @@ export function toPayload(form) {
     middle_name: form.middleName.trim(),
     suffix: form.suffix.trim(),
     father_name: form.fatherName.trim(),
+    father_deceased: Boolean(form.fatherDeceased),
     mother_name: form.motherName.trim(),
+    mother_deceased: Boolean(form.motherDeceased),
     sex: form.sex,
     age: Number(form.age),
     date_of_birth: form.dateOfBirth,
@@ -373,6 +384,7 @@ export function toPayload(form) {
     course: schools.course ? form.course.trim() : '',
     school_work_status: form.schoolWorkStatus,
     guardian_name: form.guardianName.trim(),
+    guardian_consent: Boolean(form.guardianConsent),
     guardian_contact: form.guardianContact.trim(),
     guardian_relationship: form.guardianRelationship.trim(),
     alt_contact_name: form.altContactName.trim(),
@@ -411,7 +423,9 @@ export function fromRow(row) {
   form.middleName = row.middle_name || ''
   form.suffix = row.suffix || ''
   form.fatherName = row.father_name || ''
+  form.fatherDeceased = Boolean(row.father_deceased)
   form.motherName = row.mother_name || ''
+  form.motherDeceased = Boolean(row.mother_deceased)
   form.sex = row.sex || ''
   form.age = row.age ? String(row.age) : ''
   form.dateOfBirth = row.date_of_birth || ''
@@ -449,6 +463,7 @@ export function fromRow(row) {
   }
   form.schoolWorkStatus = row.school_work_status || ''
   form.guardianName = row.guardian_name || ''
+  form.guardianConsent = Boolean(row.guardian_consent)
   form.guardianContact = row.guardian_contact || ''
   form.guardianRelationship = row.guardian_relationship || ''
   form.altContactName = row.alt_contact_name || ''

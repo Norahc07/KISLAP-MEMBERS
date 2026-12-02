@@ -404,7 +404,7 @@ export default function Register() {
           {step.id === 'personal' && <PersonalStep form={form} setForm={setForm} setField={setField} setBirthDate={setBirthDate} />}
           {step.id === 'additional' && <AdditionalStep form={form} setField={setField} setForm={setForm} />}
           {step.id === 'education' && <EducationStep form={form} setField={setField} setForm={setForm} />}
-          {step.id === 'emergency' && <EmergencyStep form={form} setField={setField} />}
+          {step.id === 'emergency' && <EmergencyStep form={form} setForm={setForm} setField={setField} />}
           {step.id === 'interests' && <InterestsStep form={form} setField={setField} toggleList={toggleList} />}
           {step.id === 'agreement' && <AgreementStep form={form} setField={setField} setForm={setForm} />}
           {step.id === 'review' && <ReviewStep form={form} lookup={lookup} />}
@@ -511,12 +511,36 @@ function PersonalStep({ form, setForm, setField, setBirthDate }) {
         <TextField label="Suffix (if applicable)" value={form.suffix} onChange={setField('suffix')} placeholder="Jr., III" />
       </div>
       <section className="form-block">
-        <h2>Parents</h2>
-        <p className="muted">Father and mother are part of this membership registration. They stay separate from the emergency guardian.</p>
+        <h2>Parents and guardian</h2>
+        <p className="muted">
+          Enter the father and the mother. If a parent is deceased, turn on Deceased and still enter that parent's name. Name the guardian who is responsible for this youth volunteer.
+        </p>
         <div className="field-row">
-          <TextField label="Father's name" value={form.fatherName} onChange={setField('fatherName')} required placeholder="Pedro Dela Cruz" />
-          <TextField label="Mother's name" value={form.motherName} onChange={setField('motherName')} required placeholder="Maria Dela Cruz" />
+          <div className="parent-field">
+            <TextField label="Father's name" value={form.fatherName} onChange={setField('fatherName')} required placeholder="Pedro Dela Cruz" />
+            <Toggle
+              label="Father is deceased"
+              checked={form.fatherDeceased}
+              onChange={(checked) => setForm((current) => ({ ...current, fatherDeceased: checked }))}
+            />
+          </div>
+          <div className="parent-field">
+            <TextField label="Mother's name" value={form.motherName} onChange={setField('motherName')} required placeholder="Maria Dela Cruz" />
+            <Toggle
+              label="Mother is deceased"
+              checked={form.motherDeceased}
+              onChange={(checked) => setForm((current) => ({ ...current, motherDeceased: checked }))}
+            />
+          </div>
         </div>
+        <TextField
+          label="Guardian full name"
+          hint="Who is the guardian. Required for every youth volunteer."
+          value={form.guardianName}
+          onChange={setField('guardianName')}
+          required
+          placeholder="Ana Reyes"
+        />
       </section>
       <SelectField
         label="Sex"
@@ -776,15 +800,26 @@ function EducationStep({ form, setField, setForm }) {
   )
 }
 
-function EmergencyStep({ form, setField }) {
+function EmergencyStep({ form, setForm, setField }) {
+  const under14 = Number(form.age) > 0 && Number(form.age) < 14
   const minor = Number(form.age) > 0 && Number(form.age) < 18
   return (
     <div className="form">
       <p className="muted">
-        Name someone who can be reached in an emergency. This guardian is separate from the father and mother already entered.
-        {minor ? ' Because you are under 18, choose an adult who can be contacted.' : ''}
+        The guardian's name is already required in Personal information
+        {form.guardianName.trim() ? ` (${form.guardianName.trim()})` : ''}. Add how to reach that person.
+        {minor ? ' Because this applicant is under 18, the contact should be an adult.' : ''}
       </p>
-      <TextField label="Guardian Full Name" value={form.guardianName} onChange={setField('guardianName')} required placeholder="Ana Reyes" hint="Full name of the parent, guardian, or emergency contact." />
+      {under14 && (
+        <label className="check">
+          <input
+            type="checkbox"
+            checked={form.guardianConsent}
+            onChange={(event) => setForm((current) => ({ ...current, guardianConsent: event.target.checked }))}
+          />
+          <span>The guardian named in personal information has given consent for this youth volunteer.</span>
+        </label>
+      )}
       <div className="field-row">
         <TextField label="Contact number" value={form.guardianContact} onChange={setField('guardianContact')} required inputMode="tel" placeholder="09XX XXX XXXX" />
         <TextField label="Relationship to applicant" value={form.guardianRelationship} onChange={setField('guardianRelationship')} required placeholder="Aunt, uncle, or guardian" />
@@ -936,6 +971,16 @@ function SelectField({ label, required, value, onChange, placeholder, options, d
           </option>
         ))}
       </select>
+    </label>
+  )
+}
+
+function Toggle({ label, checked, onChange }) {
+  return (
+    <label className={`switch ${checked ? 'on' : ''}`}>
+      <input type="checkbox" checked={checked} onChange={(event) => onChange(event.target.checked)} />
+      <span className="switch-track" aria-hidden="true" />
+      <span>{label}</span>
     </label>
   )
 }

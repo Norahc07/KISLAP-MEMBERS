@@ -87,10 +87,14 @@ export default function RegistrationPrint({ form, lookup, preview = false, signa
       ['Contact number', form.contactNumber],
       ['Email address', form.email, 'wide'],
       ['Facebook name', form.facebookName, 'wide'],
+      ['Guardian full name', form.guardianName, 'wide'],
     ]],
     ['B. Parents', [
       ["Father's name", form.fatherName],
+      ['Father deceased', form.fatherDeceased ? 'Yes' : 'No'],
       ["Mother's name", form.motherName],
+      ['Mother deceased', form.motherDeceased ? 'Yes' : 'No'],
+      ['Who is the guardian', form.guardianName, 'wide'],
     ]],
     ['C. Additional information', [
       ['Person with disability', labelOf(DISCLOSURE, form.pwd)],
@@ -99,7 +103,9 @@ export default function RegistrationPrint({ form, lookup, preview = false, signa
     ]],
     ['D. Educational background', educationRows],
     ['E. Emergency guardian', [
-      ['Guardian Full Name', form.guardianName],
+      ...(Number(form.age) > 0 && Number(form.age) < 14
+        ? [['Guardian consent', form.guardianConsent ? 'Yes' : 'No']]
+        : [['Guardian full name', form.guardianName]]),
       ['Contact number', form.guardianContact],
       ['Relationship', form.guardianRelationship],
       ['Alternative contact', form.altContactName],
