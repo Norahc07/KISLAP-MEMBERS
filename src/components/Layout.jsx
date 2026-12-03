@@ -1,6 +1,6 @@
 import { useEffect, useState } from 'react'
 import { NavLink, Outlet, useLocation, useNavigate } from 'react-router-dom'
-import { LayoutDashboard, Users, Network, ClipboardCheck, ClipboardList, FileText, FolderOpen, CalendarDays, LogOut, Menu, X, Settings, ScrollText, UserRound, IdCard, MapPinned, ChartColumn } from 'lucide-react'
+import { LayoutDashboard, Users, Network, ClipboardCheck, ClipboardList, FileText, FolderOpen, CalendarDays, Trophy, LogOut, Menu, X, Settings, ScrollText, UserRound, IdCard, MapPinned, ChartColumn } from 'lucide-react'
 import { useAuth } from '../context/AuthContext'
 import Logo from './Logo'
 import RegisteredVoterPrompt from './RegisteredVoterPrompt'
@@ -32,11 +32,13 @@ export default function Layout() {
 
   const documentsLink = { to: '/documents', label: 'Documents', icon: FolderOpen }
   const calendarLink = { to: '/calendar', label: 'Calendar', icon: CalendarDays }
+  const leaderboardLink = { to: '/leaderboard', label: 'Leaderboard', icon: Trophy }
   const nav = isAdviser
     ? [
         { to: '/', label: 'Org Chart', icon: LayoutDashboard, end: true },
         documentsLink,
         calendarLink,
+        leaderboardLink,
         { to: '/account', label: 'My account', icon: UserRound },
         { to: '/members', label: 'Members', icon: Users },
         { to: '/assign', label: 'Assigned Roles', icon: Network },
@@ -45,6 +47,7 @@ export default function Layout() {
         { to: '/', label: 'Org Chart', icon: LayoutDashboard, end: true },
         documentsLink,
         calendarLink,
+        leaderboardLink,
         ...(!isAdmin ? [{ to: '/account', label: 'My account', icon: UserRound }] : []),
         { to: '/register', label: 'Registration', icon: FileText },
         ...(canAccessPage('registrations') ? [{ to: '/registrations', label: 'eRegForms', icon: ClipboardList }] : []),

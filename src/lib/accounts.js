@@ -69,6 +69,17 @@ export const STAFF_ACCESS = [
     actions: [],
   },
   {
+    key: 'leaderboard',
+    label: 'Leaderboard',
+    path: '/leaderboard',
+    nav: false,
+    note: 'Everyone can view the Leaderboard. Grant who can award and edit points here.',
+    actions: [
+      { key: 'leaderboard_award', label: 'Award points' },
+      { key: 'leaderboard_edit_delete', label: 'Edit / delete entries' },
+    ],
+  },
+  {
     key: 'youth_profiling',
     label: 'Youth Profiling',
     path: '/youth',
@@ -120,7 +131,7 @@ export function canSeeTracker(profile, settings, isAdmin, pageAccess = []) {
 
 export function canAccessStaffPage(page, { isAdmin, isAdviser, profile, settings, pageAccess }) {
   if (isAdmin) return true
-  if (page === 'documents') return true
+  if (page === 'documents' || page === 'leaderboard') return true
   if ((page === 'members' || page === 'assign') && isAdviser) return true
   if ((pageAccess || []).includes(page)) return true
   if (page === 'tracker') return canSeeTracker(profile, settings, false, pageAccess)

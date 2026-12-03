@@ -130,6 +130,7 @@ declare
     'tracker', 'tracker_write',
     'users', 'audit',
     'youth_profiling', 'youth_profiling_create', 'youth_profiling_update', 'youth_profiling_delete',
+    'leaderboard', 'leaderboard_award', 'leaderboard_edit_delete',
     'agents', 'agents_run'
   ];
   v_name text;

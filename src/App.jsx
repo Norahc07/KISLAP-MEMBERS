@@ -15,6 +15,7 @@ import ChangePassword from './pages/ChangePassword'
 import Landing from './pages/Landing'
 import Documents from './pages/Documents'
 import CalendarPage from './pages/Calendar'
+import Leaderboard from './pages/Leaderboard'
 import YouthProfiles from './pages/YouthProfiles'
 import YouthForm from './pages/YouthForm'
 import YouthWilling from './pages/YouthWilling'
@@ -119,6 +120,7 @@ export default function App() {
         <Route index element={<OrgChart />} />
         <Route path="documents" element={<Documents />} />
         <Route path="calendar" element={<CalendarPage />} />
+        <Route path="leaderboard" element={<Leaderboard />} />
         <Route path="account" element={<MemberAccount />} />
         <Route path="register" element={<MemberRegister />} />
         <Route
