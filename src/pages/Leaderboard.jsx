@@ -4,6 +4,7 @@ import { supabase } from '../supabaseClient'
 import { useAuth } from '../context/AuthContext'
 import AwardPointsModal from '../components/AwardPointsModal'
 import Avatar from '../components/Avatar'
+import ConfirmDialog from '../components/ConfirmDialog'
 import { errorMessage } from '../lib/constants'
 import { MONTH_NAMES, todayParts } from '../lib/calendar'
 import { memberCode } from '../lib/tracker'
@@ -49,6 +50,7 @@ export default function Leaderboard() {
   const [error, setError] = useState('')
   const [notice, setNotice] = useState('')
   const [editing, setEditing] = useState(null) // null | 'new' | 'bulk' | entry
+  const [deleting, setDeleting] = useState(null)
   const [historyPage, setHistoryPage] = useState(0)
   const [reload, setReload] = useState(0)
 
@@ -96,8 +98,12 @@ export default function Leaderboard() {
         setRows(ranking.data || [])
       }
       if (hist.error) setError((current) => current || errorMessage(hist.error))
-      setHistory(hist.data || [])
-      setHistoryPage(0)
+      const nextHistory = hist.data || []
+      setHistory(nextHistory)
+      setHistoryPage((current) => {
+        const pages = Math.max(1, Math.ceil(nextHistory.length / HISTORY_PAGE_SIZE))
+        return Math.min(current, pages - 1)
+      })
 
       if (!roster.error) {
         const list = (roster.data || []).map((row) => ({
@@ -115,6 +121,10 @@ export default function Leaderboard() {
       live = false
     }
   }, [view, year, month, canManage, reload])
+
+  useEffect(() => {
+    setHistoryPage(0)
+  }, [view, year, month])
 
   const refresh = useCallback(() => setReload((n) => n + 1), [])
 
@@ -142,14 +152,15 @@ export default function Leaderboard() {
     })
   }
 
-  async function removeEntry(entry) {
-    if (!window.confirm(`Delete ${pointsLabel(entry.points)} for ${nameByMember.get(entry.member_no) || memberCode(entry.member_no)}?`)) return
-    const { error: deleteError } = await supabase.from('volunteer_points').delete().eq('id', entry.id)
+  async function confirmDeleteEntry() {
+    if (!deleting) return
+    const { error: deleteError } = await supabase.from('volunteer_points').delete().eq('id', deleting.id)
     if (deleteError) {
       setError(errorMessage(deleteError))
-      return
+      throw deleteError
     }
     setNotice('Entry deleted.')
+    setDeleting(null)
     refresh()
   }
 
@@ -333,7 +344,7 @@ export default function Leaderboard() {
                             <button type="button" className="icon-btn" aria-label="Edit entry" onClick={() => setEditing(entry)}>
                               <Pencil size={16} />
                             </button>
-                            <button type="button" className="icon-btn" aria-label="Delete entry" onClick={() => removeEntry(entry)}>
+                            <button type="button" className="icon-btn" aria-label="Delete entry" onClick={() => setDeleting(entry)}>
                               <Trash2 size={16} />
                             </button>
                           </td>
@@ -384,6 +395,16 @@ export default function Leaderboard() {
           }}
           key={editing === 'bulk' ? 'bulk' : editing === 'new' ? 'new' : editing.id}
           {...(editing === 'bulk' ? { defaultMulti: true } : {})}
+        />
+      ) : null}
+
+      {deleting ? (
+        <ConfirmDialog
+          title="Delete point entry?"
+          message={`Remove ${pointsLabel(deleting.points)} for ${nameByMember.get(deleting.member_no) || memberCode(deleting.member_no)} (${deleting.category}${deleting.reason ? ` · ${deleting.reason}` : ''})? This cannot be undone.`}
+          confirmLabel="Delete entry"
+          onConfirm={confirmDeleteEntry}
+          onClose={() => setDeleting(null)}
         />
       ) : null}
     </div>
