@@ -71,9 +71,19 @@ const RUBRICS = [
  * - lockedMember: { member_no, full_name } locks the member field (Members page)
  * - members / nameByMember: used when the member picker is free (Leaderboard)
  */
-export default function AwardPointsModal({ entry = null, lockedMember = null, members = [], nameByMember = new Map(), onClose, onSaved }) {
+export default function AwardPointsModal({
+  entry = null,
+  lockedMember = null,
+  members = [],
+  nameByMember = new Map(),
+  defaultMulti = false,
+  onClose,
+  onSaved,
+}) {
   const prefilledNo = lockedMember?.member_no ?? entry?.member_no ?? ''
+  const allowMulti = !entry && !lockedMember
   const [tab, setTab] = useState('award')
+  const [mode, setMode] = useState(allowMulti && defaultMulti ? 'multi' : 'single') // single | multi
   const [form, setForm] = useState({
     member_no: prefilledNo ? String(prefilledNo) : '',
     points: entry ? String(entry.points) : '',
@@ -81,6 +91,7 @@ export default function AwardPointsModal({ entry = null, lockedMember = null, me
     reason: entry?.reason || '',
     awarded_on: entry?.awarded_on || todayParts().iso,
   })
+  const [selectedNos, setSelectedNos] = useState(() => new Set())
   const [search, setSearch] = useState('')
   const [pickerOpen, setPickerOpen] = useState(false)
   const [busy, setBusy] = useState(false)
@@ -91,6 +102,7 @@ export default function AwardPointsModal({ entry = null, lockedMember = null, me
   const lockedLabel = lockedMember
     ? `${memberCode(lockedMember.member_no)} · ${lockedMember.full_name?.trim() || 'No name yet'}`
     : ''
+  const isMulti = allowMulti && mode === 'multi'
 
   const selectedMember = useMemo(() => {
     if (!form.member_no) return null
@@ -137,6 +149,27 @@ export default function AwardPointsModal({ entry = null, lockedMember = null, me
     if (form.member_no) setField('member_no', '')
   }
 
+  function toggleSelected(memberNo) {
+    setSelectedNos((current) => {
+      const next = new Set(current)
+      if (next.has(memberNo)) next.delete(memberNo)
+      else next.add(memberNo)
+      return next
+    })
+  }
+
+  function selectFiltered() {
+    setSelectedNos((current) => {
+      const next = new Set(current)
+      filtered.forEach((row) => next.add(row.member_no))
+      return next
+    })
+  }
+
+  function clearSelected() {
+    setSelectedNos(new Set())
+  }
+
   const memberInputValue = pickerOpen || !selectedMember
     ? search
     : memberLabel(selectedMember, nameByMember)
@@ -151,15 +184,45 @@ export default function AwardPointsModal({ entry = null, lockedMember = null, me
     setTab('award')
   }
 
+  function submitError(resultError) {
+    return resultError.code === '42501'
+      ? 'You do not have permission to do that.'
+      : resultError.code === 'PGRST205' || resultError.code === '42P01'
+        ? 'Run supabase/leaderboard.sql in the Supabase SQL Editor, then try again.'
+        : errorMessage(resultError)
+  }
+
   async function onSubmit(event) {
     event.preventDefault()
     setError('')
-    const memberNo = Number(form.member_no)
     const points = Number.parseInt(form.points, 10)
-    if (!memberNo) return setError('Choose a member.')
     if (!Number.isFinite(points) || points === 0 || Math.abs(points) > 1000) {
       return setError('Points must be a whole number from -1000 to 1000 (not 0).')
     }
+
+    if (isMulti) {
+      const nos = [...selectedNos]
+      if (!nos.length) return setError('Select at least one member.')
+      setBusy(true)
+      const payload = nos.map((member_no) => ({
+        member_no,
+        points,
+        category: form.category,
+        reason: form.reason.trim(),
+        awarded_on: form.awarded_on,
+      }))
+      const result = await supabase.from('volunteer_points').insert(payload)
+      setBusy(false)
+      if (result.error) {
+        setError(submitError(result.error))
+        return
+      }
+      onSaved(`Awarded ${points > 0 ? '+' : ''}${points} pts to ${nos.length} member${nos.length === 1 ? '' : 's'}.`)
+      return
+    }
+
+    const memberNo = Number(form.member_no)
+    if (!memberNo) return setError('Choose a member.')
     setBusy(true)
     const payload = {
       member_no: memberNo,
@@ -173,22 +236,24 @@ export default function AwardPointsModal({ entry = null, lockedMember = null, me
       : await supabase.from('volunteer_points').insert(payload)
     setBusy(false)
     if (result.error) {
-      setError(
-        result.error.code === '42501'
-          ? 'You do not have permission to do that.'
-          : result.error.code === 'PGRST205' || result.error.code === '42P01'
-            ? 'Run supabase/leaderboard.sql in the Supabase SQL Editor, then try again.'
-            : errorMessage(result.error),
-      )
+      setError(submitError(result.error))
       return
     }
     onSaved(entry ? 'Entry updated.' : 'Points awarded.')
   }
 
+  const saveLabel = busy
+    ? 'Saving…'
+    : entry
+      ? 'Save changes'
+      : isMulti
+        ? `Award to ${selectedNos.size || 0}`
+        : 'Award points'
+
   return (
     <Modal
-      title={entry ? 'Edit entry' : 'Award points'}
-      subtitle="Use the Rubrics tab if you are unsure how many points to give."
+      title={entry ? 'Edit entry' : isMulti ? 'Bulk award points' : 'Award points'}
+      subtitle={isMulti ? 'Same points, category, reason, and date for every selected member.' : 'Use the Rubrics tab if you are unsure how many points to give.'}
       onClose={onClose}
       size="md"
       className="award-points-modal"
@@ -199,7 +264,7 @@ export default function AwardPointsModal({ entry = null, lockedMember = null, me
               Cancel
             </button>
             <button type="submit" form="points-form" className="btn btn-primary" disabled={busy}>
-              {busy ? 'Saving…' : entry ? 'Save changes' : 'Award points'}
+              {saveLabel}
             </button>
           </>
         ) : (
@@ -221,75 +286,125 @@ export default function AwardPointsModal({ entry = null, lockedMember = null, me
       {tab === 'award' ? (
         <form id="points-form" className="form" onSubmit={onSubmit}>
           {error && <div className="alert">{error}</div>}
-          <div className="field">
-            <span>Member</span>
-            {memberLocked ? (
-              <input className="input" value={lockedLabel} readOnly />
-            ) : members.length ? (
-              <div className="member-combobox" ref={pickerRef}>
-                <div className="member-combobox-control">
-                  <input
-                    className="input"
-                    type="text"
-                    role="combobox"
-                    aria-expanded={pickerOpen}
-                    aria-controls="award-member-list"
-                    aria-autocomplete="list"
-                    placeholder="Search name or KISLAP-26-001"
-                    value={memberInputValue}
-                    onChange={(e) => onMemberInputChange(e.target.value)}
-                    onFocus={() => {
-                      setPickerOpen(true)
-                      if (selectedMember) setSearch('')
-                    }}
-                    autoComplete="off"
-                  />
-                  <button
-                    type="button"
-                    className="member-combobox-toggle"
-                    aria-label="Open member list"
-                    onClick={() => {
-                      setPickerOpen((open) => !open)
-                      if (selectedMember) setSearch('')
-                    }}
-                  >
-                    <ChevronDown size={16} />
-                  </button>
-                </div>
-                {pickerOpen ? (
-                  <ul id="award-member-list" className="member-combobox-list" role="listbox">
-                    {filtered.length ? (
-                      filtered.map((row) => {
-                        const selected = String(row.member_no) === String(form.member_no)
-                        return (
-                          <li key={row.member_no} role="option" aria-selected={selected}>
-                            <button
-                              type="button"
-                              className={`member-combobox-option${selected ? ' is-selected' : ''}`}
-                              onClick={() => pickMember(row)}
-                            >
-                              {memberLabel(row, nameByMember)}
-                            </button>
-                          </li>
-                        )
-                      })
-                    ) : (
-                      <li className="member-combobox-empty muted small">No members match.</li>
-                    )}
-                  </ul>
-                ) : null}
-              </div>
-            ) : (
+
+          {allowMulti ? (
+            <div className="segmented award-mode-tabs" role="tablist" aria-label="Award mode">
+              <button type="button" className={mode === 'single' ? 'active' : ''} onClick={() => setMode('single')} role="tab" aria-selected={mode === 'single'}>
+                One member
+              </button>
+              <button type="button" className={mode === 'multi' ? 'active' : ''} onClick={() => setMode('multi')} role="tab" aria-selected={mode === 'multi'}>
+                Multiple members
+              </button>
+            </div>
+          ) : null}
+
+          {isMulti ? (
+            <div className="field">
+              <span>Members ({selectedNos.size} selected)</span>
               <input
                 className="input"
-                type="number"
-                min="1"
-                placeholder="Membership number, e.g. 12"
-                value={form.member_no}
-                onChange={(e) => setField('member_no', e.target.value)}
+                type="search"
+                placeholder="Filter name or KISLAP-26-001"
+                value={search}
+                onChange={(e) => setSearch(e.target.value)}
               />
-            )}
-          </div>
+              <div className="award-multi-toolbar">
+                <button type="button" className="btn btn-ghost btn-sm" onClick={selectFiltered} disabled={!filtered.length}>
+                  Select filtered ({filtered.length})
+                </button>
+                <button type="button" className="btn btn-ghost btn-sm" onClick={clearSelected} disabled={!selectedNos.size}>
+                  Clear
+                </button>
+              </div>
+              <div className="award-multi-list check-list">
+                {filtered.length ? (
+                  filtered.map((row) => (
+                    <label key={row.member_no} className="check award-multi-item">
+                      <input
+                        type="checkbox"
+                        checked={selectedNos.has(row.member_no)}
+                        onChange={() => toggleSelected(row.member_no)}
+                      />
+                      <span>{memberLabel(row, nameByMember)}</span>
+                    </label>
+                  ))
+                ) : (
+                  <p className="muted small">No members match.</p>
+                )}
+              </div>
+            </div>
+          ) : (
+            <div className="field">
+              <span>Member</span>
+              {memberLocked ? (
+                <input className="input" value={lockedLabel} readOnly />
+              ) : members.length ? (
+                <div className="member-combobox" ref={pickerRef}>
+                  <div className="member-combobox-control">
+                    <input
+                      className="input"
+                      type="text"
+                      role="combobox"
+                      aria-expanded={pickerOpen}
+                      aria-controls="award-member-list"
+                      aria-autocomplete="list"
+                      placeholder="Search name or KISLAP-26-001"
+                      value={memberInputValue}
+                      onChange={(e) => onMemberInputChange(e.target.value)}
+                      onFocus={() => {
+                        setPickerOpen(true)
+                        if (selectedMember) setSearch('')
+                      }}
+                      autoComplete="off"
+                    />
+                    <button
+                      type="button"
+                      className="member-combobox-toggle"
+                      aria-label="Open member list"
+                      onClick={() => {
+                        setPickerOpen((open) => !open)
+                        if (selectedMember) setSearch('')
+                      }}
+                    >
+                      <ChevronDown size={16} />
+                    </button>
+                  </div>
+                  {pickerOpen ? (
+                    <ul id="award-member-list" className="member-combobox-list" role="listbox">
+                      {filtered.length ? (
+                        filtered.map((row) => {
+                          const selected = String(row.member_no) === String(form.member_no)
+                          return (
+                            <li key={row.member_no} role="option" aria-selected={selected}>
+                              <button
+                                type="button"
+                                className={`member-combobox-option${selected ? ' is-selected' : ''}`}
+                                onClick={() => pickMember(row)}
+                              >
+                                {memberLabel(row, nameByMember)}
+                              </button>
+                            </li>
+                          )
+                        })
+                      ) : (
+                        <li className="member-combobox-empty muted small">No members match.</li>
+                      )}
+                    </ul>
+                  ) : null}
+                </div>
+              ) : (
+                <input
+                  className="input"
+                  type="number"
+                  min="1"
+                  placeholder="Membership number, e.g. 12"
+                  value={form.member_no}
+                  onChange={(e) => setField('member_no', e.target.value)}
+                />
+              )}
+            </div>
+          )}
+
           <div className="field-row">
             <label className="field">
               <span>Points</span>
@@ -320,12 +435,12 @@ export default function AwardPointsModal({ entry = null, lockedMember = null, me
             </label>
           </div>
           <label className="field">
-            <span>Reason</span>
+            <span>Reason / activity</span>
             <textarea
               className="input textarea"
               rows={3}
               maxLength={300}
-              placeholder="Example: Led the barangay clean-up drive"
+              placeholder="Example: BAKAONE mangrove / bakawan tree planting"
               value={form.reason}
               onChange={(e) => setField('reason', e.target.value)}
             />

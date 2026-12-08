@@ -1,11 +1,14 @@
 import { useCallback, useEffect, useMemo, useState } from 'react'
-import { ChevronLeft, ChevronRight, Crown, Pencil, Plus, Star, Trash2, Trophy } from 'lucide-react'
+import { ChevronLeft, ChevronRight, Crown, Pencil, Plus, Star, Trash2, Trophy, Users } from 'lucide-react'
 import { supabase } from '../supabaseClient'
 import { useAuth } from '../context/AuthContext'
 import AwardPointsModal from '../components/AwardPointsModal'
+import Avatar from '../components/Avatar'
 import { errorMessage } from '../lib/constants'
 import { MONTH_NAMES, todayParts } from '../lib/calendar'
 import { memberCode } from '../lib/tracker'
+
+const HISTORY_PAGE_SIZE = 10
 
 function monthRange(year, month) {
   const pad = (n) => String(n).padStart(2, '0')
@@ -15,22 +18,16 @@ function monthRange(year, month) {
   return { start, end }
 }
 
-function initials(name) {
-  const parts = String(name || '').trim().split(/\s+/).filter(Boolean)
-  if (!parts.length) return '?'
-  return (parts[0][0] + (parts.length > 1 ? parts[parts.length - 1][0] : '')).toUpperCase()
-}
-
 function pointsLabel(value) {
   const n = Number(value) || 0
   return `${n} pt${Math.abs(n) === 1 ? '' : 's'}`
 }
 
-function PodiumCard({ row, place, mine }) {
+function PodiumCard({ row, place, mine, photo }) {
   return (
     <div className={`lb-podium-card place-${place}${mine ? ' is-me' : ''}`}>
       <div className="lb-podium-medal">{place === 1 ? <Crown size={20} /> : <Star size={18} />}</div>
-      <div className="lb-avatar">{initials(row.full_name)}</div>
+      <Avatar src={photo} name={row.full_name} size={56} className="lb-avatar-photo" />
       <strong className="lb-podium-name">{row.full_name}</strong>
       <span className="muted small">{memberCode(row.member_no)}</span>
       <span className="lb-podium-points">{pointsLabel(row.total_points)}</span>
@@ -40,22 +37,24 @@ function PodiumCard({ row, place, mine }) {
 }
 
 export default function Leaderboard() {
-  const { profile, canDo } = useAuth()
+  const { profile, isAdmin, canDo } = useAuth()
   const today = todayParts()
   const [view, setView] = useState('month')
   const [cursor, setCursor] = useState({ year: today.year, month: today.month })
   const [rows, setRows] = useState([])
   const [history, setHistory] = useState([])
   const [members, setMembers] = useState([])
+  const [photos, setPhotos] = useState(() => new Map())
   const [loading, setLoading] = useState(true)
   const [error, setError] = useState('')
   const [notice, setNotice] = useState('')
-  const [editing, setEditing] = useState(null) // null | 'new' | entry
+  const [editing, setEditing] = useState(null) // null | 'new' | 'bulk' | entry
+  const [historyPage, setHistoryPage] = useState(0)
   const [reload, setReload] = useState(0)
 
   const canAward = canDo('leaderboard_award')
   const canEditDelete = canDo('leaderboard_edit_delete')
-  const canManage = canAward || canEditDelete
+  const canManage = isAdmin || canAward || canEditDelete
   const { year, month } = cursor
   const isCurrentMonth = year === today.year && month === today.month
   const isFinishedMonth = year < today.year || (year === today.year && month < today.month)
@@ -79,8 +78,12 @@ export default function Leaderboard() {
             .order('awarded_on', { ascending: false })
             .order('created_at', { ascending: false })
         : Promise.resolve({ data: [], error: null })
+      const rosterRequest = supabase
+        .from('membership_tracker')
+        .select('member_no, full_name, members(photo_url)')
+        .order('member_no')
 
-      const [ranking, hist] = await Promise.all([rankingRequest, historyRequest])
+      const [ranking, hist, roster] = await Promise.all([rankingRequest, historyRequest, rosterRequest])
       if (!live) return
       if (ranking.error) {
         setRows([])
@@ -94,6 +97,17 @@ export default function Leaderboard() {
       }
       if (hist.error) setError((current) => current || errorMessage(hist.error))
       setHistory(hist.data || [])
+      setHistoryPage(0)
+
+      if (!roster.error) {
+        const list = (roster.data || []).map((row) => ({
+          member_no: row.member_no,
+          full_name: row.full_name,
+          photo_url: row.members?.photo_url || null,
+        }))
+        setMembers(list)
+        setPhotos(new Map(list.filter((row) => row.photo_url).map((row) => [row.member_no, row.photo_url])))
+      }
       setLoading(false)
     }
     load()
@@ -101,15 +115,6 @@ export default function Leaderboard() {
       live = false
     }
   }, [view, year, month, canManage, reload])
-
-  useEffect(() => {
-    if (!canAward) return
-    supabase
-      .from('membership_tracker')
-      .select('member_no, full_name')
-      .order('member_no')
-      .then(({ data }) => setMembers(data || []))
-  }, [canAward])
 
   const refresh = useCallback(() => setReload((n) => n + 1), [])
 
@@ -126,6 +131,9 @@ export default function Leaderboard() {
   const rest = rows.filter((row) => !podium.includes(row))
   const winner = rows[0]
   const myRow = profile?.member_no ? rows.find((row) => row.member_no === profile.member_no) : null
+
+  const historyPages = Math.max(1, Math.ceil(history.length / HISTORY_PAGE_SIZE))
+  const pagedHistory = history.slice(historyPage * HISTORY_PAGE_SIZE, historyPage * HISTORY_PAGE_SIZE + HISTORY_PAGE_SIZE)
 
   function shiftMonth(delta) {
     setCursor((current) => {
@@ -151,10 +159,13 @@ export default function Leaderboard() {
         <div>
           <p className="eyebrow">Recognition</p>
           <h1>Leaderboard</h1>
-          <p className="muted">Top KISLAP youth volunteers, ranked by points awarded by the officers.</p>
+          <p className="muted">Top KISLAP youth volunteers, ranked by points awarded by the officers. Everyone signed in can view rankings and member profiles.</p>
         </div>
         {canAward ? (
           <div className="header-actions">
+            <button type="button" className="btn btn-soft" onClick={() => setEditing('bulk')}>
+              <Users size={16} /> Bulk award
+            </button>
             <button type="button" className="btn btn-primary" onClick={() => setEditing('new')}>
               <Plus size={16} /> Award points
             </button>
@@ -203,7 +214,7 @@ export default function Leaderboard() {
         <div className="panel lb-empty">
           <Trophy size={36} />
           <h3>No points yet {view === 'month' ? `for ${MONTH_NAMES[month - 1]} ${year}` : ''}</h3>
-          <p className="muted">{canAward ? 'Use "Award points" to recognize a volunteer.' : 'Check back once the officers record volunteer points.'}</p>
+          <p className="muted">{canAward ? 'Use "Award points" or "Bulk award" to recognize volunteers.' : 'Check back once the officers record volunteer points.'}</p>
         </div>
       ) : (
         <>
@@ -224,14 +235,26 @@ export default function Leaderboard() {
           ) : null}
 
           {myRow ? (
-            <p className="lb-my-rank">
-              Your rank: <strong>#{myRow.rank}</strong> with {pointsLabel(myRow.total_points)}
-            </p>
+            <div className="lb-my-rank panel">
+              <Avatar src={photos.get(myRow.member_no)} name={myRow.full_name} size={44} />
+              <div>
+                <p className="eyebrow">Your standing</p>
+                <strong>
+                  #{myRow.rank} · {pointsLabel(myRow.total_points)}
+                </strong>
+              </div>
+            </div>
           ) : null}
 
           <section className="lb-podium" aria-label="Top 3">
             {podiumOrder.map((row) => (
-              <PodiumCard key={row.member_no} row={row} place={row.rank} mine={row.member_no === profile?.member_no} />
+              <PodiumCard
+                key={row.member_no}
+                row={row}
+                place={row.rank}
+                mine={row.member_no === profile?.member_no}
+                photo={photos.get(row.member_no)}
+              />
             ))}
           </section>
 
@@ -240,7 +263,7 @@ export default function Leaderboard() {
               {rest.map((row) => (
                 <div key={row.member_no} className={`lb-row${row.member_no === profile?.member_no ? ' is-me' : ''}`}>
                   <span className="lb-rank">#{row.rank}</span>
-                  <span className="lb-avatar lb-avatar-sm">{initials(row.full_name)}</span>
+                  <Avatar src={photos.get(row.member_no)} name={row.full_name} size={38} />
                   <div className="lb-row-main">
                     <strong>{row.full_name}</strong>
                     <span className="muted small">
@@ -258,60 +281,99 @@ export default function Leaderboard() {
 
       {canManage ? (
         <section className="panel lb-history">
-          <h3>
-            Point entries · {MONTH_NAMES[month - 1]} {year}
-          </h3>
+          <div className="lb-history-head">
+            <h3>
+              Point entries · {MONTH_NAMES[month - 1]} {year}
+            </h3>
+            {history.length ? (
+              <span className="muted small">
+                {history.length} entr{history.length === 1 ? 'y' : 'ies'}
+              </span>
+            ) : null}
+          </div>
           {history.length === 0 ? (
             <p className="muted">No entries logged this month.</p>
           ) : (
-            <div className="table-wrap">
-              <table className="data-table">
-                <thead>
-                  <tr>
-                    <th>Date</th>
-                    <th>Member</th>
-                    <th>Points</th>
-                    <th>Category</th>
-                    <th>Reason</th>
-                    <th />
-                  </tr>
-                </thead>
-                <tbody>
-                  {history.map((entry) => (
-                    <tr key={entry.id}>
-                      <td>{entry.awarded_on}</td>
-                      <td>
-                        {nameByMember.get(entry.member_no) || memberCode(entry.member_no)}
-                        <br />
-                        <span className="muted small">{memberCode(entry.member_no)}</span>
-                      </td>
-                      <td className={entry.points < 0 ? 'lb-neg' : 'lb-pos'}>{entry.points > 0 ? `+${entry.points}` : entry.points}</td>
-                      <td>{entry.category}</td>
-                      <td>{entry.reason || '—'}</td>
-                      <td className="lb-actions">
+            <>
+              <div className="table-wrap">
+                <table className="data-table">
+                  <thead>
+                    <tr>
+                      <th>Date</th>
+                      <th>Member</th>
+                      <th>Points</th>
+                      <th>Category</th>
+                      <th>Reason</th>
+                      {canEditDelete ? <th /> : null}
+                    </tr>
+                  </thead>
+                  <tbody>
+                    {pagedHistory.map((entry) => (
+                      <tr key={entry.id}>
+                        <td>{entry.awarded_on}</td>
+                        <td>
+                          <div className="lb-history-member">
+                            <Avatar
+                              src={photos.get(entry.member_no)}
+                              name={nameByMember.get(entry.member_no) || memberCode(entry.member_no)}
+                              size={32}
+                            />
+                            <div>
+                              {nameByMember.get(entry.member_no) || memberCode(entry.member_no)}
+                              <br />
+                              <span className="muted small">{memberCode(entry.member_no)}</span>
+                            </div>
+                          </div>
+                        </td>
+                        <td className={entry.points < 0 ? 'lb-neg' : 'lb-pos'}>{entry.points > 0 ? `+${entry.points}` : entry.points}</td>
+                        <td>{entry.category}</td>
+                        <td>{entry.reason || '—'}</td>
                         {canEditDelete ? (
-                          <>
+                          <td className="lb-actions">
                             <button type="button" className="icon-btn" aria-label="Edit entry" onClick={() => setEditing(entry)}>
                               <Pencil size={16} />
                             </button>
                             <button type="button" className="icon-btn" aria-label="Delete entry" onClick={() => removeEntry(entry)}>
                               <Trash2 size={16} />
                             </button>
-                          </>
+                          </td>
                         ) : null}
-                      </td>
-                    </tr>
-                  ))}
-                </tbody>
-              </table>
-            </div>
+                      </tr>
+                    ))}
+                  </tbody>
+                </table>
+              </div>
+              {historyPages > 1 ? (
+                <div className="pager">
+                  <button
+                    type="button"
+                    className="btn btn-ghost btn-sm"
+                    disabled={historyPage === 0}
+                    onClick={() => setHistoryPage((current) => current - 1)}
+                  >
+                    Previous
+                  </button>
+                  <span>
+                    Page {historyPage + 1} of {historyPages}
+                  </span>
+                  <button
+                    type="button"
+                    className="btn btn-ghost btn-sm"
+                    disabled={historyPage + 1 >= historyPages}
+                    onClick={() => setHistoryPage((current) => current + 1)}
+                  >
+                    Next
+                  </button>
+                </div>
+              ) : null}
+            </>
           )}
         </section>
       ) : null}
 
       {editing ? (
         <AwardPointsModal
-          entry={editing === 'new' ? null : editing}
+          entry={editing === 'new' || editing === 'bulk' ? null : editing}
           members={members}
           nameByMember={nameByMember}
           onClose={() => setEditing(null)}
@@ -320,6 +382,8 @@ export default function Leaderboard() {
             setNotice(message)
             refresh()
           }}
+          key={editing === 'bulk' ? 'bulk' : editing === 'new' ? 'new' : editing.id}
+          {...(editing === 'bulk' ? { defaultMulti: true } : {})}
         />
       ) : null}
     </div>

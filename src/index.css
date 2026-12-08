@@ -6988,3 +6988,69 @@ select.input {
 .member-combobox-empty {
   padding: 10px 12px;
 }
+
+.award-mode-tabs {
+  margin-bottom: 4px;
+}
+
+.award-multi-toolbar {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 8px;
+  margin-top: 8px;
+}
+
+.award-multi-list {
+  margin-top: 8px;
+  max-height: 220px;
+  border: 1px solid var(--border);
+  border-radius: 12px;
+  padding: 8px;
+  background: var(--surface-2);
+}
+
+.award-multi-item {
+  padding: 6px 4px;
+  border-radius: 8px;
+}
+
+.award-multi-item:hover {
+  background: var(--surface);
+}
+
+.lb-my-rank.panel {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+  padding: 12px 14px;
+  margin-bottom: 16px;
+}
+
+.lb-history-head {
+  display: flex;
+  align-items: baseline;
+  justify-content: space-between;
+  gap: 12px;
+  margin-bottom: 12px;
+}
+
+.lb-history-head h3 {
+  margin: 0;
+}
+
+.lb-history-member {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+}
+
+.lb-avatar-photo {
+  border: 2px solid #fff;
+  box-shadow: var(--shadow-sm);
+}
+
+.leaderboard-page .header-actions {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 8px;
+}
