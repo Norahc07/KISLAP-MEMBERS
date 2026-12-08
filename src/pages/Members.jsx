@@ -1,6 +1,7 @@
 import { useEffect, useState } from 'react'
-import { Plus, ListPlus, Search, Pencil, Trash2, UserPlus, ArrowLeft } from 'lucide-react'
+import { Plus, ListPlus, Search, Pencil, Trash2, Trophy, UserPlus, ArrowLeft } from 'lucide-react'
 import Avatar from '../components/Avatar'
+import AwardPointsModal from '../components/AwardPointsModal'
 import MemberForm from '../components/MemberForm'
 import BulkAddForm from '../components/BulkAddForm'
 import ConfirmDialog from '../components/ConfirmDialog'
@@ -25,6 +26,7 @@ export default function Members() {
   const canCreate = canDo('members_create')
   const canUpdate = canDo('members_update')
   const canDelete = canDo('members_delete')
+  const canAward = canDo('leaderboard_award')
   const { members, rolesByMember, roster, stats, tracker, loading, error, reload } = useData()
   const toast = useToast()
   const [query, setQuery] = useState('')
@@ -32,6 +34,7 @@ export default function Members() {
   const [editing, setEditing] = useState(null)
   const [bulkOpen, setBulkOpen] = useState(false)
   const [deleting, setDeleting] = useState(null)
+  const [awarding, setAwarding] = useState(null)
   const [approvedByNo, setApprovedByNo] = useState(() => new Map())
   const [viewing, setViewing] = useState(null)
 
@@ -175,8 +178,21 @@ export default function Members() {
                 role={approved ? 'button' : undefined}
                 tabIndex={approved ? 0 : undefined}
               >
-                {(canUpdate || canDelete) && (
+                {(canUpdate || canDelete || (canAward && code)) && (
                   <div className="member-actions">
+                    {canAward && code ? (
+                      <button
+                        className="icon-btn"
+                        onClick={(event) => {
+                          event.stopPropagation()
+                          setAwarding({ member_no: code, full_name: m.full_name })
+                        }}
+                        aria-label="Award points"
+                        title="Award points"
+                      >
+                        <Trophy size={15} />
+                      </button>
+                    ) : null}
                     {canUpdate && (
                       <button className="icon-btn" onClick={(event) => { event.stopPropagation(); setEditing(m) }} aria-label="Edit">
                         <Pencil size={15} />
@@ -228,6 +244,16 @@ export default function Members() {
 
       {editing && ((editing.id && canUpdate) || (!editing.id && canCreate)) && (
         <MemberForm member={editing.id ? editing : null} onClose={() => setEditing(null)} />
+      )}
+      {awarding && canAward && (
+        <AwardPointsModal
+          lockedMember={awarding}
+          onClose={() => setAwarding(null)}
+          onSaved={(message) => {
+            setAwarding(null)
+            toast.success(message)
+          }}
+        />
       )}
       {bulkOpen && canCreate && <BulkAddForm onClose={() => setBulkOpen(false)} />}
       {deleting && canDelete && (
